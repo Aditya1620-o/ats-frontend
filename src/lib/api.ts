@@ -101,6 +101,41 @@ export interface AnalysisResponse {
   items: AnalysisItem[];
 }
 
+export interface AnalysisSummary {
+  id: string;
+  status: AnalysisResponse["status"];
+  score: number | null;
+  error_code: string | null;
+  engine_version: string;
+  resume_id: string;
+  resume_version_id: string;
+  version_no: number;
+  job_description_id: string;
+  job_description_title: string;
+  created_at: string;
+  finished_at: string | null;
+}
+
+export interface ParsedVersionResponse {
+  resume_id: string;
+  version_id: string;
+  version_no: number;
+  text: string;
+  sections: Record<string, string>;
+  warnings: string[];
+}
+
+export interface ShareResponse {
+  token: string;
+  expires_at: string;
+}
+
+export interface PublicReport {
+  token: string;
+  expires_at: string;
+  analysis: AnalysisResponse;
+}
+
 export function getStoredSession(): {
   accessToken: string | null;
   refreshToken: string | null;
@@ -336,5 +371,36 @@ export const api = {
 
   getAnalysis(id: string): Promise<AnalysisResponse> {
     return request<AnalysisResponse>(`/v1/analyses/${id}`);
+  },
+
+  listAnalyses(resumeId?: string): Promise<AnalysisSummary[]> {
+    const query = resumeId ? `?resume_id=${encodeURIComponent(resumeId)}` : "";
+    return request<AnalysisSummary[]>(`/v1/analyses${query}`);
+  },
+
+  getParsedVersion(resumeId: string, versionId: string): Promise<ParsedVersionResponse> {
+    return request<ParsedVersionResponse>(`/v1/resumes/${resumeId}/versions/${versionId}/parsed`);
+  },
+
+  shareAnalysis(id: string): Promise<ShareResponse> {
+    return request<ShareResponse>(`/v1/analyses/${id}/share`, { method: "POST" });
+  },
+
+  revokeSharedReport(token: string): Promise<void> {
+    return request<void>(`/v1/shared-reports/${encodeURIComponent(token)}`, { method: "DELETE" });
+  },
+
+  async getSharedReport(token: string): Promise<PublicReport> {
+    // Public endpoint: sent without credentials so a stale sign-in can never block the report.
+    const res = await fetch(`${API_BASE_URL}/v1/shared-reports/${encodeURIComponent(token)}`);
+    if (!res.ok) {
+      throw await parseError(res);
+    }
+    return (await res.json()) as PublicReport;
+  },
+
+  async deleteAccount(): Promise<void> {
+    await request<void>("/v1/me", { method: "DELETE" });
+    clearTokens();
   },
 };

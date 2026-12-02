@@ -133,7 +133,7 @@ export default function AuthPage() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4" suppressHydrationWarning>
           <div>
             <label className="block text-sm font-medium text-slate-700">Email</label>
             <div className="relative mt-1">
@@ -145,6 +145,7 @@ export default function AuthPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
                 className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-indigo-500 focus:outline-none"
+                suppressHydrationWarning
               />
             </div>
           </div>
@@ -162,6 +163,7 @@ export default function AuthPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={mode === "signup" ? "At least 12 characters" : "Your password"}
                 className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-indigo-500 focus:outline-none"
+                suppressHydrationWarning
               />
             </div>
           </div>
@@ -172,6 +174,7 @@ export default function AuthPage() {
               checked={claimGuest}
               onChange={(e) => setClaimGuest(e.target.checked)}
               className="rounded border-slate-300 text-indigo-600"
+              suppressHydrationWarning
             />
             Transfer any active guest resumes and JDs to this account
           </label>
