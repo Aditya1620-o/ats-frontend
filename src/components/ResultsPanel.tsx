@@ -22,10 +22,10 @@ const SECTION_LABELS: Record<string, string> = {
   other: "Other",
 };
 
-function verdict(score: number): { label: string; tone: string; bar: string } {
-  if (score >= 75) return { label: "Strong match", tone: "text-emerald-700", bar: "bg-emerald-500" };
-  if (score >= 50) return { label: "Partial match", tone: "text-amber-700", bar: "bg-amber-500" };
-  return { label: "Weak match", tone: "text-red-700", bar: "bg-red-500" };
+function verdict(score: number): { label: string; tone: string; ring: string } {
+  if (score >= 75) return { label: "Strong match", tone: "text-emerald-700", ring: "stroke-emerald-600" };
+  if (score >= 50) return { label: "Partial match", tone: "text-amber-700", ring: "stroke-amber-600" };
+  return { label: "Weak match", tone: "text-red-700", ring: "stroke-red-600" };
 }
 
 function isRequired(item: AnalysisItem): boolean {
@@ -50,8 +50,8 @@ export function ResultsPanel({ analysis, onRetry, canShare = true }: ResultsPane
 
   if (analysis.status === "queued" || analysis.status === "processing") {
     return (
-      <div className="mt-5 flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
-        <RefreshCw className="h-4 w-4 animate-spin text-indigo-600" />
+      <div className="flex items-center gap-3 rounded-lg bg-brand-soft p-4 text-sm" role="status">
+        <RefreshCw className="h-4 w-4 animate-spin text-brand" />
         {analysis.status === "queued" ? "Waiting in the queue…" : "Reading your résumé and scoring it…"}
       </div>
     );
@@ -61,7 +61,7 @@ export function ResultsPanel({ analysis, onRetry, canShare = true }: ResultsPane
     const message =
       (analysis.error_code && ERROR_MESSAGES[analysis.error_code]) ?? ERROR_MESSAGES.PROCESSING_FAILED;
     return (
-      <div className="mt-5 rounded-lg border border-red-200 bg-red-50 p-4">
+      <div className="rounded-lg border border-red-200 bg-red-50 p-4">
         <div className="flex items-start gap-2 text-sm text-red-800">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <p>{message}</p>
@@ -70,7 +70,7 @@ export function ResultsPanel({ analysis, onRetry, canShare = true }: ResultsPane
           <button
             type="button"
             onClick={onRetry}
-            className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100"
+            className="mt-3 btn-danger-quiet"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Run again
@@ -81,7 +81,7 @@ export function ResultsPanel({ analysis, onRetry, canShare = true }: ResultsPane
   }
 
   const score = Number(analysis.score ?? 0);
-  const { label, tone, bar } = verdict(score);
+  const { label, tone, ring } = verdict(score);
   const missing = analysis.items.filter((i) => i.status === "missing").sort(byImportance);
   const claimed = analysis.items.filter((i) => i.status === "claimed").sort(byImportance);
   const used = analysis.items.filter((i) => i.status === "used").sort(byImportance);
@@ -113,40 +113,56 @@ export function ResultsPanel({ analysis, onRetry, canShare = true }: ResultsPane
   }
 
   return (
-    <div className="mt-5 space-y-5">
-      <div className="rounded-lg border border-slate-200 bg-slate-50 p-5">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Keyword coverage</p>
-            <p className="mt-1 text-4xl font-bold text-slate-900">
-              {score.toFixed(0)}
-              <span className="text-lg font-medium text-slate-400"> / 100</span>
-            </p>
-            <p className={`mt-1 text-sm font-semibold ${tone}`}>{label}</p>
-          </div>
-          <div className="text-right text-xs text-slate-500">
-            <p>
-              {used.length} used · {claimed.length} only listed · {missing.length} missing
-            </p>
-            <p className="mt-0.5">Engine v{analysis.engine_version}</p>
+    <div className="space-y-6">
+      <div className="flex flex-col items-center gap-6 sm:flex-row sm:gap-8">
+        <div
+          className="relative h-36 w-36 shrink-0"
+          role="img"
+          aria-label={`Keyword coverage ${score.toFixed(0)} out of 100`}
+        >
+          <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" aria-hidden>
+            <circle cx="50" cy="50" r="43" fill="none" strokeWidth="9" className="stroke-slate-200" />
+            {score > 0 && (
+              <circle
+                cx="50"
+                cy="50"
+                r="43"
+                fill="none"
+                strokeWidth="9"
+                pathLength={100}
+                strokeDasharray={`${Math.min(100, score)} 100`}
+                className={ring}
+              />
+            )}
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center" aria-hidden>
+            <span className="text-4xl font-bold leading-none tabular-nums">{score.toFixed(0)}</span>
+            <span className="mt-1 text-xs text-muted">out of 100</span>
           </div>
         </div>
-        <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-slate-200">
-          <div className={`h-full ${bar}`} style={{ width: `${Math.min(100, Math.max(0, score))}%` }} />
+        <div className="text-center sm:text-left">
+          <p className={`text-2xl font-bold ${tone}`}>{label}</p>
+          <p className="mt-1">
+            {used.length} used in your work, {claimed.length} only listed, {missing.length} missing
+          </p>
+          <details className="mt-3 max-w-xl text-sm text-muted">
+            <summary className="font-medium text-brand">How the score works</summary>
+            <p className="mt-2">
+              Required skills count three times as much as preferred ones. A skill earns full points when it appears
+              in Experience or Projects, 60% when it is only listed (for example in Skills), and nothing when it is
+              missing. Scored with engine v{analysis.engine_version}.
+            </p>
+          </details>
         </div>
-        <p className="mt-3 text-xs text-slate-500">
-          Required skills count 3×, preferred 1×. A skill earns full points when it appears in Experience or
-          Projects, 60% when it is only listed (for example in Skills), and nothing when it is missing.
-        </p>
       </div>
 
       {(missing.some(isRequired) || claimed.length > 0) && (
-        <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-950">
-          <p className="flex items-center gap-2 font-semibold">
+        <div className="rounded-lg bg-brand-soft p-5 text-sm">
+          <p className="flex items-center gap-2 text-base font-bold">
             <ListChecks className="h-4 w-4" />
             What to improve
           </p>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-indigo-900">
+          <ul className="mt-2 max-w-3xl list-disc space-y-2 pl-5">
             {missing.filter(isRequired).length > 0 && (
               <li>
                 Required but missing:{" "}
@@ -166,34 +182,34 @@ export function ResultsPanel({ analysis, onRetry, canShare = true }: ResultsPane
         </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-x-8 gap-y-6 md:grid-cols-3">
         <SkillGroup
           title="Missing"
-          icon={<XCircle className="h-4 w-4 text-red-500" />}
+          icon={<XCircle className="h-4 w-4 text-red-600" />}
           items={missing}
           empty="Nothing missing."
         />
         <SkillGroup
           title="Only listed"
-          icon={<AlertCircle className="h-4 w-4 text-amber-500" />}
+          icon={<AlertCircle className="h-4 w-4 text-amber-600" />}
           items={claimed}
           empty="No skills that are only listed."
         />
         <SkillGroup
           title="Used in your work"
-          icon={<CheckCircle2 className="h-4 w-4 text-emerald-500" />}
+          icon={<CheckCircle2 className="h-4 w-4 text-emerald-600" />}
           items={used}
           empty="No skills shown in Experience or Projects yet."
         />
       </div>
 
       {canShare && (
-        <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
+        <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
           {!shareUrl ? (
             <button
               type="button"
               onClick={handleShare}
-              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+              className="btn-secondary"
             >
               <Link2 className="h-3.5 w-3.5" />
               Create share link (7 days)
@@ -203,21 +219,22 @@ export function ResultsPanel({ analysis, onRetry, canShare = true }: ResultsPane
               <input
                 readOnly
                 value={shareUrl}
-                className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2 py-1.5 font-mono text-xs text-slate-700"
+                className="field min-w-0 flex-1 basis-60"
+                aria-label="Share link"
                 onFocus={(e) => e.currentTarget.select()}
               />
               <button
                 type="button"
                 onClick={handleCopy}
-                className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                className="btn-secondary"
               >
                 <Copy className="h-3.5 w-3.5" />
                 {copied ? "Copied" : "Copy"}
               </button>
             </>
           )}
-          {shareError && <span className="text-xs text-red-600">{shareError}</span>}
-          <span className="text-xs text-slate-400">The link shows the score and skills only, never your résumé.</span>
+          {shareError && <span className="text-sm text-red-700">{shareError}</span>}
+          <span className="text-sm text-muted">The link shows the score and skills only, never your résumé.</span>
         </div>
       )}
     </div>
@@ -236,30 +253,30 @@ function SkillGroup({
   empty: string;
 }) {
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-4">
-      <p className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+    <div className="min-w-0">
+      <p className="flex items-center gap-2 border-b border-line pb-2 font-semibold">
         {icon}
-        {title} <span className="font-normal text-slate-400">({items.length})</span>
+        {title} <span className="ml-auto font-normal tabular-nums text-muted">{items.length}</span>
       </p>
       {items.length === 0 ? (
-        <p className="mt-2 text-xs text-slate-500">{empty}</p>
+        <p className="mt-3 text-sm text-muted">{empty}</p>
       ) : (
-        <ul className="mt-2 space-y-1.5">
+        <ul className="divide-y divide-line">
           {items.map((item) => (
-            <li key={item.skill_id} className="flex items-center justify-between gap-2 text-xs">
-              <span className="text-slate-800">
+            <li key={item.skill_id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+              <span className="min-w-0 break-words font-medium">
                 {item.skill_name}
                 {isRequired(item) ? (
-                  <span className="ml-1.5 rounded bg-slate-900 px-1 py-0.5 text-[10px] font-medium text-white">
+                  <span className="ml-2 text-xs font-semibold text-brand">
                     required
                   </span>
                 ) : (
-                  <span className="ml-1.5 rounded bg-slate-100 px-1 py-0.5 text-[10px] font-medium text-slate-600">
+                  <span className="ml-2 text-xs font-normal text-muted">
                     preferred
                   </span>
                 )}
               </span>
-              <span className="shrink-0 font-mono text-slate-500" title={item.found_in ? `Found in ${item.found_in}` : ""}>
+              <span className="shrink-0 text-xs text-muted" title={item.found_in ? `Found in ${item.found_in}` : ""}>
                 {item.found_in ? `${SECTION_LABELS[item.found_in.toLowerCase()] ?? item.found_in} · ` : ""}
                 {Number(item.points)}/{Number(item.weight)}
               </span>

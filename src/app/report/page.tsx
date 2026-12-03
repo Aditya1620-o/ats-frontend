@@ -3,14 +3,15 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AlertCircle, Share2 } from "lucide-react";
+import { Share2 } from "lucide-react";
+import { Alert } from "@/components/Alert";
 import { api, ApiError, PublicReport } from "@/lib/api";
 import { ResultsPanel } from "@/components/ResultsPanel";
 
 // The site is a static export, so the token travels as ?token=... rather than a dynamic route.
 export default function SharedReportPage() {
   return (
-    <Suspense fallback={<p className="text-sm text-slate-500">Loading report…</p>}>
+    <Suspense fallback={<p className="text-sm text-muted">Loading report…</p>}>
       <SharedReport />
     </Suspense>
   );
@@ -41,34 +42,31 @@ function SharedReport() {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
-        <Share2 className="h-5 w-5 text-indigo-600" />
+        <Share2 className="h-5 w-5 text-brand" />
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Shared ATS report</h1>
-          <p className="text-sm text-slate-600">
+          <h1 className="text-3xl font-bold tracking-tight">Shared ATS report</h1>
+          <p className="text-sm text-muted">
             Keyword coverage of one résumé against one job description. The résumé itself is not shared.
           </p>
         </div>
       </div>
 
       {error && (
-        <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          {error}
-        </div>
+        <Alert tone="error">{error}</Alert>
       )}
 
-      {!error && !report && <p className="text-sm text-slate-500">Loading report…</p>}
+      {!error && !report && <p className="text-sm text-muted">Loading report…</p>}
 
       {report && (
-        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <section className="card">
           <ResultsPanel analysis={report.analysis} canShare={false} />
-          <p className="mt-4 text-xs text-slate-400">
+          <p className="mt-4 text-xs text-muted">
             Link expires {new Date(report.expires_at).toLocaleString()}.
           </p>
         </section>
       )}
 
-      <Link href="/" className="inline-block text-sm font-medium text-indigo-700 hover:text-indigo-900">
+      <Link href="/" className="inline-block text-sm font-medium text-brand hover:text-brand-dark">
         Check your own résumé →
       </Link>
     </div>

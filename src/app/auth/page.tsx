@@ -3,6 +3,8 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, KeyRound, Mail, Sparkles } from "lucide-react";
+import { Alert } from "@/components/Alert";
+import { GOOGLE_CLIENT_ID, GoogleSignInButton } from "@/components/GoogleSignInButton";
 import { api, ApiError, getStoredSession } from "@/lib/api";
 
 export default function AuthPage() {
@@ -10,7 +12,6 @@ export default function AuthPage() {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [googleIdToken, setGoogleIdToken] = useState("");
   const [claimGuest, setClaimGuest] = useState(true);
   const [signedIn, setSignedIn] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -52,13 +53,12 @@ export default function AuthPage() {
     }
   }
 
-  async function handleGoogleLogin(event: FormEvent) {
-    event.preventDefault();
+  async function handleGoogleLogin(idToken: string) {
     setError(null);
     setMessage(null);
     setLoading(true);
     try {
-      await api.loginWithGoogle(googleIdToken.trim());
+      await api.loginWithGoogle(idToken);
       setSignedIn(true);
       if (claimGuest) {
         try {
@@ -91,13 +91,13 @@ export default function AuthPage() {
 
   return (
     <div className="mx-auto max-w-md space-y-6">
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="mb-5 flex rounded-lg bg-slate-100 p-1">
+      <div className="card">
+        <div className="mb-5 flex rounded-lg bg-paper p-1">
           <button
             type="button"
             onClick={() => setMode("login")}
             className={`flex-1 rounded-md py-2 text-sm font-medium transition ${
-              mode === "login" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"
+              mode === "login" ? "bg-white text-ink shadow-sm" : "text-muted"
             }`}
           >
             Sign in
@@ -106,74 +106,88 @@ export default function AuthPage() {
             type="button"
             onClick={() => setMode("signup")}
             className={`flex-1 rounded-md py-2 text-sm font-medium transition ${
-              mode === "signup" ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"
+              mode === "signup" ? "bg-white text-ink shadow-sm" : "text-muted"
             }`}
           >
             Create account
           </button>
         </div>
 
-        <h1 className="text-xl font-semibold text-slate-900">
-          {mode === "login" ? "Welcome back" : "Save your resume history"}
+        <h1 className="text-2xl font-bold tracking-tight">
+          {mode === "login" ? "Welcome back" : "Create your account"}
         </h1>
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-sm text-muted">
           {mode === "login"
-            ? "Sign in with your email and password."
-            : "Use at least 12 characters for your password."}
+            ? "Sign in to see your résumés and past checks."
+            : "Keep your résumés, jobs and past checks in one place."}
         </p>
 
         {error && (
-          <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-            {error}
-          </div>
+          <Alert tone="error" className="mt-4">{error}</Alert>
         )}
         {message && (
-          <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
-            {message}
+          <Alert tone="success" className="mt-4">{message}</Alert>
+        )}
+
+        {GOOGLE_CLIENT_ID && (
+          <div className="mt-5">
+            <GoogleSignInButton onCredential={handleGoogleLogin} />
+            <div className="mt-5 flex items-center gap-3 text-sm text-muted">
+              <div className="h-px flex-1 bg-line" />
+              or use your email
+              <div className="h-px flex-1 bg-line" />
+            </div>
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4" suppressHydrationWarning>
           <div>
-            <label className="block text-sm font-medium text-slate-700">Email</label>
-            <div className="relative mt-1">
-              <Mail className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <label htmlFor="email" className="label">
+              Email
+            </label>
+            <div className="relative">
+              <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 -translate-y-1/2 w-4 text-muted" />
               <input
+                id="email"
                 type="email"
+                autoComplete="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-indigo-500 focus:outline-none"
+                className="field pl-9"
                 suppressHydrationWarning
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700">Password</label>
-            <div className="relative mt-1">
-              <KeyRound className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <label htmlFor="password" className="label">
+              Password
+            </label>
+            <div className="relative">
+              <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 -translate-y-1/2 w-4 text-muted" />
               <input
+                id="password"
                 type="password"
+                autoComplete={mode === "signup" ? "new-password" : "current-password"}
                 required
                 minLength={mode === "signup" ? 12 : 1}
                 maxLength={72}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={mode === "signup" ? "At least 12 characters" : "Your password"}
-                className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-indigo-500 focus:outline-none"
+                className="field pl-9"
                 suppressHydrationWarning
               />
             </div>
           </div>
 
-          <label className="flex items-center gap-2 text-xs text-slate-600">
+          <label className="flex items-center gap-2 text-xs text-muted">
             <input
               type="checkbox"
               checked={claimGuest}
               onChange={(e) => setClaimGuest(e.target.checked)}
-              className="rounded border-slate-300 text-indigo-600"
               suppressHydrationWarning
             />
             Transfer any active guest resumes and JDs to this account
@@ -182,43 +196,20 @@ export default function AuthPage() {
           <button
             type="submit"
             disabled={loading}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+            className="btn-primary w-full"
           >
             <span>{loading ? "Working..." : mode === "login" ? "Sign in" : "Create account"}</span>
             <ArrowRight className="h-4 w-4" />
           </button>
         </form>
 
-        <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
-          <div className="h-px flex-1 bg-slate-200" />
-          <span>OR GOOGLE ID TOKEN</span>
-          <div className="h-px flex-1 bg-slate-200" />
-        </div>
-
-        <form onSubmit={handleGoogleLogin} className="space-y-2">
-          <input
-            type="text"
-            value={googleIdToken}
-            onChange={(e) => setGoogleIdToken(e.target.value)}
-            placeholder="Paste Google ID token from Google Identity Services"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-indigo-500 focus:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={loading || !googleIdToken.trim()}
-            className="w-full rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-          >
-            Continue with Google
-          </button>
-        </form>
-
         {signedIn && (
-          <div className="mt-5 border-t border-slate-200 pt-4">
+          <div className="mt-5 border-t border-line pt-4">
             <button
               type="button"
               onClick={handleClaimNow}
               disabled={loading}
-              className="flex w-full items-center justify-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-100"
+              className="btn-secondary w-full"
             >
               <Sparkles className="h-3.5 w-3.5" />
               Claim active guest session into current account

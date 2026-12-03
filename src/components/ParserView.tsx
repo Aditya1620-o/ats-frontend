@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, FileSearch, RefreshCw } from "lucide-react";
+import { Alert } from "@/components/Alert";
 import { api, ApiError, ParsedVersionResponse } from "@/lib/api";
 
 const SECTION_ORDER = ["experience", "projects", "skills", "education", "other"];
@@ -67,17 +68,17 @@ export function ParserView({ resumeId, versionId }: ParserViewProps) {
 
   if (loading) {
     return (
-      <p className="flex items-center gap-2 text-sm text-slate-500">
+      <p className="flex items-center gap-2 text-sm text-muted">
         <RefreshCw className="h-4 w-4 animate-spin" />
         Reading the file the way the engine does…
       </p>
     );
   }
   if (error) {
-    return <p className="text-sm text-red-600">{error}</p>;
+    return <Alert tone="error">{error}</Alert>;
   }
   if (!parsed) {
-    return <p className="text-sm text-slate-500">Select a résumé version to see what a parser reads from it.</p>;
+    return <p className="text-sm text-muted">Select a résumé version to see what a parser reads from it.</p>;
   }
 
   const foundSections = SECTION_ORDER.filter((key) => parsed.sections[key]);
@@ -113,9 +114,9 @@ export function ParserView({ resumeId, versionId }: ParserViewProps) {
 
       <div className="grid gap-3 md:grid-cols-2">
         {foundSections.map((key) => (
-          <div key={key} className="rounded-lg border border-slate-200 bg-white p-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{SECTION_LABELS[key]}</p>
-            <p className="mt-1.5 max-h-48 overflow-y-auto whitespace-pre-line text-xs leading-relaxed text-slate-700">
+          <div key={key} className="min-w-0 rounded-lg bg-paper p-4">
+            <p className="text-sm font-semibold">{SECTION_LABELS[key]}</p>
+            <p className="mt-1.5 max-h-48 overflow-y-auto whitespace-pre-line break-words text-sm leading-relaxed text-muted">
               {parsed.sections[key]}
             </p>
           </div>
@@ -125,13 +126,13 @@ export function ParserView({ resumeId, versionId }: ParserViewProps) {
       <button
         type="button"
         onClick={() => setShowText((value) => !value)}
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-700 hover:text-indigo-900"
+        className="btn-secondary"
       >
         <FileSearch className="h-3.5 w-3.5" />
         {showText ? "Hide" : "Show"} full extracted text
       </button>
       {showText && (
-        <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+        <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-lg bg-paper p-4 text-xs">
           {parsed.text || "(no text)"}
         </pre>
       )}

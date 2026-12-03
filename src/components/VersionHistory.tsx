@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, History } from "lucide-react";
+import { Alert } from "@/components/Alert";
 import { AnalysisSummary, api, ApiError } from "@/lib/api";
 
 interface VersionHistoryProps {
@@ -38,10 +39,10 @@ export function VersionHistory({ resumeId, refreshKey, onOpen }: VersionHistoryP
     };
   }, [resumeId, refreshKey]);
 
-  if (error) return <p className="text-sm text-red-600">{error}</p>;
+  if (error) return <Alert tone="error">{error}</Alert>;
   if (rows.length === 0) {
     return (
-      <p className="flex items-center gap-2 text-sm text-slate-500">
+      <p className="flex items-center gap-2 text-sm text-muted">
         <History className="h-4 w-4" />
         No checks yet for this résumé. Run one, upload an improved version, and run it again to compare.
       </p>
@@ -64,35 +65,37 @@ export function VersionHistory({ resumeId, refreshKey, onOpen }: VersionHistoryP
   }
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-xs">
-        <thead className="border-b border-slate-200 text-slate-500">
+    <div className="relative overflow-x-auto">
+      <table className="w-full min-w-xl text-left text-sm">
+        <thead className="border-b border-line text-muted">
           <tr>
             <th className="py-2 pr-4">Job description</th>
             <th className="py-2 pr-4">Version</th>
             <th className="py-2 pr-4">Score</th>
             <th className="py-2 pr-4">Change</th>
             <th className="py-2 pr-4">Checked</th>
-            <th className="py-2" />
+            <th className="py-2">
+              <span className="sr-only">Actions</span>
+            </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-line">
           {rows.map((row) => {
             const delta = deltas.get(row.id);
             return (
               <tr key={row.id}>
-                <td className="py-2 pr-4 font-medium text-slate-900">{row.job_description_title}</td>
-                <td className="py-2 pr-4 text-slate-600">v{row.version_no}</td>
-                <td className="py-2 pr-4 font-mono">
+                <td className="py-2 pr-4 font-medium text-ink">{row.job_description_title}</td>
+                <td className="py-2 pr-4 text-muted">v{row.version_no}</td>
+                <td className="py-2 pr-4 tabular-nums">
                   {row.status === "done" && row.score !== null ? (
                     Number(row.score).toFixed(0)
                   ) : (
-                    <span className="uppercase text-slate-400">{row.status}</span>
+                    <span className="capitalize text-muted">{row.status}</span>
                   )}
                 </td>
-                <td className="py-2 pr-4 font-mono">
+                <td className="py-2 pr-4 tabular-nums">
                   {delta === undefined ? (
-                    <span className="text-slate-300">—</span>
+                    <span className="text-muted">—</span>
                   ) : delta >= 0 ? (
                     <span className="inline-flex items-center text-emerald-700">
                       <ArrowUpRight className="h-3.5 w-3.5" />+{delta.toFixed(0)}
@@ -104,12 +107,12 @@ export function VersionHistory({ resumeId, refreshKey, onOpen }: VersionHistoryP
                     </span>
                   )}
                 </td>
-                <td className="py-2 pr-4 text-slate-500">{new Date(row.created_at).toLocaleString()}</td>
+                <td className="py-2 pr-4 text-muted">{new Date(row.created_at).toLocaleString()}</td>
                 <td className="py-2 text-right">
                   <button
                     type="button"
                     onClick={() => onOpen(row.id)}
-                    className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                    className="btn-secondary"
                   >
                     Open
                   </button>

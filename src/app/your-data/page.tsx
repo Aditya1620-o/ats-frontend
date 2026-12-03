@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, FileText, Trash2, UserX } from "lucide-react";
+import { Alert } from "@/components/Alert";
 import {
   api,
   ApiError,
@@ -104,46 +105,42 @@ export default function YourDataPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-3xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Your Data & Privacy</h1>
-        <p className="mt-1 text-sm text-slate-600">
+        <h1 className="text-3xl font-bold tracking-tight">Your data</h1>
+        <p className="mt-1 text-sm text-muted">
           Inspect your stored resumes and job descriptions, delete individual items, or withdraw consent completely.
         </p>
       </div>
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
+        <Alert tone="error">{error}</Alert>
       )}
       {statusMessage && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          {statusMessage}
-        </div>
+        <Alert tone="success">{statusMessage}</Alert>
       )}
 
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="text-lg font-semibold text-slate-900">Consent Status</h2>
+      <section className="card">
+        <h2 className="text-lg font-bold">Consent</h2>
         {loading ? (
-          <p className="mt-2 text-sm text-slate-500">Loading...</p>
+          <p className="mt-2 text-sm text-muted">Loading...</p>
         ) : (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
-            <div className="text-sm text-slate-700">
+            <div className="text-sm text-muted">
               <p>
                 Status:{" "}
                 <span className={`font-semibold ${consent?.consented ? "text-emerald-700" : "text-amber-700"}`}>
                   {consent?.consented ? "Active" : "Not consented / Withdrawn"}
                 </span>
               </p>
-              <p className="mt-0.5 text-xs text-slate-500">
+              <p className="mt-0.5 text-xs text-muted">
                 Notice version: <span className="font-mono">{consent?.notice_version ?? "2026-11-v1"}</span>
               </p>
             </div>
             {!consent?.consented && (
               <Link
                 href="/consent"
-                className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+                className="btn-primary"
               >
                 Give consent
               </Link>
@@ -152,27 +149,28 @@ export default function YourDataPage() {
         )}
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="text-lg font-semibold text-slate-900">Stored Resumes ({resumes.length})</h2>
+      <section className="card">
+        <h2 className="text-lg font-bold">Résumés ({resumes.length})</h2>
         {resumes.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-500">No resumes stored for your current session.</p>
+          <p className="mt-2 text-sm text-muted">No resumes stored for your current session.</p>
         ) : (
-          <ul className="mt-3 divide-y divide-slate-100">
+          <ul className="mt-3 divide-y divide-line">
             {resumes.map((resume) => (
-              <li key={resume.id} className="flex items-center justify-between py-3">
-                <div className="flex items-center gap-3">
-                  <FileText className="h-4 w-4 text-slate-400" />
-                  <div>
-                    <p className="text-sm font-medium text-slate-900">{resume.title}</p>
-                    <p className="text-xs text-slate-500">
+              <li key={resume.id} className="flex items-center justify-between gap-4 py-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <FileText className="h-4 w-4 shrink-0 text-muted" />
+                  <div className="min-w-0">
+                    <p className="break-words text-sm font-medium text-ink">{resume.title}</p>
+                    <p className="text-xs text-muted">
                       {resume.versions.length} version(s) · Created {new Date(resume.created_at).toLocaleString()}
                     </p>
                   </div>
                 </div>
                 <button
                   type="button"
+                  aria-label={`Delete ${resume.title}`}
                   onClick={() => handleDeleteResume(resume.id)}
-                  className="inline-flex items-center gap-1 rounded-md border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                  className="btn-danger-quiet shrink-0"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   Delete
@@ -183,24 +181,25 @@ export default function YourDataPage() {
         )}
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="text-lg font-semibold text-slate-900">Saved Job Descriptions ({jds.length})</h2>
+      <section className="card">
+        <h2 className="text-lg font-bold">Job descriptions ({jds.length})</h2>
         {jds.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-500">No job descriptions saved for your current session.</p>
+          <p className="mt-2 text-sm text-muted">No job descriptions saved for your current session.</p>
         ) : (
-          <ul className="mt-3 divide-y divide-slate-100">
+          <ul className="mt-3 divide-y divide-line">
             {jds.map((jd) => (
-              <li key={jd.job_description_id} className="flex items-center justify-between py-3">
+              <li key={jd.job_description_id} className="flex items-center justify-between gap-4 py-3">
                 <div>
-                  <p className="text-sm font-medium text-slate-900">{jd.title}</p>
-                  <p className="text-xs text-slate-500">
+                  <p className="break-words text-sm font-medium text-ink">{jd.title}</p>
+                  <p className="text-xs text-muted">
                     {jd.required_skill_ids.length} required · {jd.preferred_skill_ids.length} preferred
                   </p>
                 </div>
                 <button
                   type="button"
+                  aria-label={`Delete ${jd.title}`}
                   onClick={() => handleDeleteJd(jd.job_description_id)}
-                  className="inline-flex items-center gap-1 rounded-md border border-red-200 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                  className="btn-danger-quiet shrink-0"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   Delete
@@ -216,7 +215,7 @@ export default function YourDataPage() {
           <div className="flex items-start gap-3">
             <UserX className="mt-0.5 h-5 w-5 text-red-600" />
             <div className="flex-1">
-              <h2 className="text-base font-semibold text-red-900">Delete My Account</h2>
+              <h2 className="text-base font-semibold text-red-900">Delete account</h2>
               <p className="mt-1 text-sm text-red-800">
                 Permanently deletes your account, résumé files, versions, analyses, saved job descriptions and share
                 links. This cannot be undone.
@@ -225,23 +224,23 @@ export default function YourDataPage() {
                 <button
                   type="button"
                   onClick={() => setConfirmDeleteAccount(true)}
-                  className="mt-4 rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
+                  className="mt-4 btn-danger-quiet"
                 >
                   Delete my account
                 </button>
               ) : (
-                <div className="mt-4 flex items-center gap-3">
+                <div className="mt-4 flex flex-wrap items-center gap-3">
                   <button
                     type="button"
                     onClick={handleDeleteAccount}
-                    className="rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800"
+                    className="btn-danger"
                   >
                     Yes, delete my account forever
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmDeleteAccount(false)}
-                    className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    className="btn-secondary"
                   >
                     Cancel
                   </button>
@@ -256,7 +255,7 @@ export default function YourDataPage() {
         <div className="flex items-start gap-3">
           <AlertTriangle className="mt-0.5 h-5 w-5 text-red-600" />
           <div className="flex-1">
-            <h2 className="text-base font-semibold text-red-900">Withdraw Consent & Delete All Data</h2>
+            <h2 className="text-base font-semibold text-red-900">Withdraw consent and delete all data</h2>
             <p className="mt-1 text-sm text-red-800">
               This permanently removes your stored resume files, resume records, analyses, and saved job descriptions.
             </p>
@@ -264,23 +263,23 @@ export default function YourDataPage() {
               <button
                 type="button"
                 onClick={() => setConfirmWithdraw(true)}
-                className="mt-4 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
+                className="mt-4 btn-danger"
               >
-                Withdraw consent & delete my data
+                Withdraw and delete
               </button>
             ) : (
-              <div className="mt-4 flex items-center gap-3">
+              <div className="mt-4 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={handleWithdrawConsent}
-                  className="rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800"
+                  className="btn-danger"
                 >
                   Yes, permanently delete everything
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmWithdraw(false)}
-                  className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  className="btn-secondary"
                 >
                   Cancel
                 </button>

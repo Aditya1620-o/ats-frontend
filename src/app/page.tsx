@@ -1,17 +1,8 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  AlertCircle,
-  Briefcase,
-  CheckCircle2,
-  FileSearch,
-  FileUp,
-  History,
-  Play,
-  ShieldCheck,
-} from "lucide-react";
+import { Check, CircleHelp, FileSearch, History, Play, Plus, ShieldCheck } from "lucide-react";
 import {
   AnalysisResponse,
   api,
@@ -21,8 +12,11 @@ import {
   ResumeSummary,
 } from "@/lib/api";
 import { ROLE_TEMPLATES } from "@/lib/templates";
+import { Alert } from "@/components/Alert";
+import { FileDropzone } from "@/components/FileDropzone";
 import { ParserView } from "@/components/ParserView";
 import { ResultsPanel } from "@/components/ResultsPanel";
+import { hasSeenTutorial, Tutorial } from "@/components/Tutorial";
 import { VersionHistory } from "@/components/VersionHistory";
 
 export default function WorkspacePage() {
@@ -37,6 +31,7 @@ export default function WorkspacePage() {
   const [file, setFile] = useState<File | null>(null);
   const [uploadAsNewVersion, setUploadAsNewVersion] = useState(false);
 
+  const [addingJd, setAddingJd] = useState(false);
   const [jdTitle, setJdTitle] = useState("");
   const [jdText, setJdText] = useState("");
 
@@ -46,6 +41,9 @@ export default function WorkspacePage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [tutorialOpen, setTutorialOpen] = useState(false);
+  const resultsRef = useRef<HTMLElement>(null);
 
   async function loadWorkspace() {
     try {
@@ -68,8 +66,13 @@ export default function WorkspacePage() {
       if (jdList.length > 0 && !selectedJdId) {
         setSelectedJdId(jdList[0].job_description_id);
       }
-    } catch {
-      // ignore initial unauthenticated/guest load failure
+    } catch (err) {
+      // An ApiError only means there is no session yet; anything else means no response at all.
+      if (!(err instanceof ApiError)) {
+        setError("Can't reach the server. Check that the backend is running, then reload the page.");
+      }
+    } finally {
+      setLoaded(true);
     }
   }
 
@@ -77,6 +80,11 @@ export default function WorkspacePage() {
     loadWorkspace();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    // Runs after the loaded page is on screen, so the tutorial can find the consent banner.
+    if (loaded && !hasSeenTutorial()) setTutorialOpen(true);
+  }, [loaded]);
 
   useEffect(() => {
     if (!analysis || (analysis.status !== "queued" && analysis.status !== "processing")) {
@@ -129,6 +137,7 @@ export default function WorkspacePage() {
       setSelectedJdId(created.job_description_id);
       setJdTitle("");
       setJdText("");
+      setAddingJd(false);
       setInfo(
         `Saved "${created.title}" (${created.required_skill_ids.length} required, ${created.preferred_skill_ids.length} preferred skills detected).`
       );
@@ -139,6 +148,11 @@ export default function WorkspacePage() {
     }
   }
 
+  function scrollToResults() {
+    // Wait for the results to render so the section has its full height.
+    requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+
   async function handleRunAnalysis() {
     if (!selectedVersionId || !selectedJdId) return;
     setError(null);
@@ -147,6 +161,7 @@ export default function WorkspacePage() {
     try {
       const started = await api.createAnalysis(selectedVersionId, selectedJdId);
       setAnalysis(started);
+      scrollToResults();
     } catch (err) {
       setError(err instanceof ApiError ? `${err.message} (${err.code})` : "Could not start analysis.");
     } finally {
@@ -158,7 +173,7 @@ export default function WorkspacePage() {
     setError(null);
     try {
       setAnalysis(await api.getAnalysis(id));
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      scrollToResults();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not open that check.");
     }
@@ -172,253 +187,301 @@ export default function WorkspacePage() {
   }
 
   const activeResume = resumes.find((r) => r.id === selectedResumeId);
+  const activeVersion = activeResume?.versions.find((v) => v.version_id === selectedVersionId);
+  const activeJd = jds.find((j) => j.job_description_id === selectedJdId);
+  const showJdForm = jds.length === 0 || addingJd;
+
+  let runHint = "Add a résumé and a job description to run the check.";
+  if (activeVersion && activeJd) {
+    runHint = `${activeResume?.title} (v${activeVersion.version_no}) against ${activeJd.title}`;
+  } else if (activeJd) {
+    runHint = "Add a résumé to run the check.";
+  } else if (activeVersion) {
+    runHint = "Add a job description to run the check.";
+  }
 
   return (
     <div className="space-y-6">
-      {!consent?.consented && (
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-indigo-200 bg-indigo-50 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="max-w-2xl">
+          <h1 className="text-3xl font-bold tracking-tight">Check your résumé against a job</h1>
+          <p className="mt-2 text-muted">
+            See which skills from the job description your résumé proves, which it only lists, and which are missing.
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={!loaded || tutorialOpen}
+          onClick={() => setTutorialOpen(true)}
+          className="btn-secondary"
+        >
+          <CircleHelp className="h-4 w-4" aria-hidden />
+          Tutorial
+        </button>
+      </div>
+
+      {loaded && !consent?.consented && (
+        <div
+          data-tour="consent"
+          className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-brand/25 bg-brand-soft p-5"
+        >
           <div className="flex items-start gap-3">
-            <ShieldCheck className="mt-0.5 h-5 w-5 text-indigo-600" />
+            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand" aria-hidden />
             <div>
-              <p className="text-sm font-semibold text-indigo-950">Consent required before uploading</p>
-              <p className="text-xs text-indigo-800">
-                Confirm you are 18+ and accept the privacy notice (as a guest or signed-in user) to begin.
+              <p className="font-semibold">Before you upload</p>
+              <p className="text-sm text-muted">
+                Confirm you are 18 or older and accept the privacy notice. You don&apos;t need an account.
               </p>
             </div>
           </div>
-          <div className="flex gap-2">
-            <Link
-              href="/consent"
-              className="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-indigo-700"
-            >
-              Confirm consent
-            </Link>
-            <Link
-              href="/auth"
-              className="rounded-lg border border-indigo-200 bg-white px-3.5 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-100"
-            >
-              Sign in
-            </Link>
-          </div>
+          <Link href="/consent" className="btn-primary">
+            Review and accept
+          </Link>
         </div>
       )}
 
-      {error && (
-        <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          <span>{error}</span>
-        </div>
-      )}
-      {info && (
-        <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>{info}</span>
-        </div>
-      )}
+      {error && <Alert tone="error">{error}</Alert>}
+      {info && <Alert tone="success">{info}</Alert>}
 
-      <div className="grid gap-6 md:grid-cols-2">
-        {/* Upload Resume Panel */}
-        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex items-center gap-2">
-            <FileUp className="h-5 w-5 text-indigo-600" />
-            <h2 className="text-lg font-semibold text-slate-900">1. Upload Resume</h2>
-          </div>
-          <p className="mt-1 text-xs text-slate-500">PDF or DOCX, up to 5 MB.</p>
+      <div className="grid items-start gap-6 md:grid-cols-2">
+        <section data-tour="resume" className="card min-w-0" aria-labelledby="resume-heading">
+          <StepHeading id="resume-heading" step={1} done={Boolean(activeVersion)} title="Résumé" />
 
-          <form onSubmit={handleUpload} className="mt-4 space-y-3" suppressHydrationWarning>
-            <input
-              type="file"
-              accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-xs file:font-medium file:text-indigo-700 hover:file:bg-indigo-100"
-              suppressHydrationWarning
-            />
-
-            {resumes.length > 0 && (
-              <label className="flex items-center gap-2 text-xs text-slate-600">
-                <input
-                  type="checkbox"
-                  checked={uploadAsNewVersion}
-                  onChange={(e) => setUploadAsNewVersion(e.target.checked)}
-                  className="rounded border-slate-300 text-indigo-600"
-                  suppressHydrationWarning
-                />
-                Upload as a new version of selected resume
-              </label>
+          <form onSubmit={handleUpload} className="mt-5 space-y-3" suppressHydrationWarning>
+            <FileDropzone file={file} onChange={setFile} />
+            {file && (
+              <>
+                {activeResume && (
+                  <label className="flex items-center gap-2 text-sm text-muted">
+                    <input
+                      type="checkbox"
+                      checked={uploadAsNewVersion}
+                      onChange={(e) => setUploadAsNewVersion(e.target.checked)}
+                    />
+                    <span className="min-w-0 break-words">Save as a new version of {activeResume.title}</span>
+                  </label>
+                )}
+                <button type="submit" disabled={busy} className="btn-primary w-full">
+                  {busy ? "Uploading…" : "Upload résumé"}
+                </button>
+              </>
             )}
-
-            <button
-              type="submit"
-              disabled={busy || !file}
-              className="w-full rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
-            >
-              {busy ? "Uploading..." : "Upload Resume"}
-            </button>
           </form>
 
           {resumes.length > 0 && (
-            <div className="mt-5 space-y-2 border-t border-slate-100 pt-4">
-              <label className="block text-xs font-medium text-slate-700">Selected resume & version</label>
-              <select
-                value={selectedResumeId}
-                onChange={(e) => {
-                  const id = e.target.value;
-                  setSelectedResumeId(id);
-                  const found = resumes.find((r) => r.id === id);
-                  setSelectedVersionId(found?.versions[0]?.version_id ?? "");
-                }}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-              >
-                {resumes.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.title} ({r.versions.length} version{r.versions.length === 1 ? "" : "s"})
-                  </option>
-                ))}
-              </select>
-
-              {activeResume && activeResume.versions.length > 0 && (
+            <div className="mt-5 grid gap-4 border-t border-line pt-5 lg:grid-cols-2">
+              <div className="min-w-0">
+                <label htmlFor="resume-select" className="label">
+                  Résumé to check
+                </label>
                 <select
-                  value={selectedVersionId}
-                  onChange={(e) => setSelectedVersionId(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-700"
+                  id="resume-select"
+                  value={selectedResumeId}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setSelectedResumeId(id);
+                    const found = resumes.find((r) => r.id === id);
+                    setSelectedVersionId(found?.versions[0]?.version_id ?? "");
+                  }}
+                  className="field"
                 >
-                  {activeResume.versions.map((v) => (
-                    <option key={v.version_id} value={v.version_id}>
-                      v{v.version_no} · {Math.round(v.size_bytes / 1024)} KB ·{" "}
-                      {new Date(v.created_at).toLocaleString()}
+                  {resumes.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.title}
                     </option>
                   ))}
                 </select>
+              </div>
+              {activeResume && activeResume.versions.length > 0 && (
+                <div className="min-w-0">
+                  <label htmlFor="version-select" className="label">
+                    Version
+                  </label>
+                  <select
+                    id="version-select"
+                    value={selectedVersionId}
+                    onChange={(e) => setSelectedVersionId(e.target.value)}
+                    className="field"
+                  >
+                    {activeResume.versions.map((v) => (
+                      <option key={v.version_id} value={v.version_id}>
+                        v{v.version_no}, {new Date(v.created_at).toLocaleString()}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               )}
             </div>
           )}
         </section>
 
-        {/* Job Description Input Panel */}
-        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex items-center gap-2">
-            <Briefcase className="h-5 w-5 text-indigo-600" />
-            <h2 className="text-lg font-semibold text-slate-900">2. Job Description</h2>
-          </div>
-          <p className="mt-1 text-xs text-slate-500">Paste 200 to 10,000 characters.</p>
-
-          <form onSubmit={handleSaveJd} className="mt-4 space-y-3" suppressHydrationWarning>
-            <select
-              defaultValue=""
-              onChange={(e) => handleTemplate(e.target.value)}
-              className="w-full rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-700"
-              aria-label="Start from a role template"
-            >
-              <option value="" disabled>
-                Start from a role template…
-              </option>
-              {ROLE_TEMPLATES.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.title}
-                </option>
-              ))}
-            </select>
-            <input
-              type="text"
-              required
-              maxLength={255}
-              value={jdTitle}
-              onChange={(e) => setJdTitle(e.target.value)}
-              placeholder="Role title (e.g. Junior Java Backend Engineer)"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-              suppressHydrationWarning
-            />
-            <div>
-              <textarea
-                required
-                minLength={200}
-                maxLength={10000}
-                rows={4}
-                value={jdText}
-                onChange={(e) => setJdText(e.target.value)}
-                placeholder="Paste the full job description text here..."
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-                suppressHydrationWarning
-              />
-              <p className="text-right text-xs text-slate-400">{jdText.length} / 10,000 chars</p>
-            </div>
-            <button
-              type="submit"
-              disabled={busy || jdText.trim().length < 200 || !jdTitle.trim()}
-              className="w-full rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
-            >
-              Save Job Description
-            </button>
-          </form>
+        <section data-tour="jd" className="card min-w-0" aria-labelledby="jd-heading">
+          <StepHeading id="jd-heading" step={2} done={Boolean(activeJd)} title="Job description" />
 
           {jds.length > 0 && (
-            <div className="mt-5 space-y-2 border-t border-slate-100 pt-4">
-              <label className="block text-xs font-medium text-slate-700">Selected JD</label>
+            <div className="mt-5">
+              <label htmlFor="jd-select" className="label">
+                Job to check against
+              </label>
               <select
+                id="jd-select"
                 value={selectedJdId}
                 onChange={(e) => setSelectedJdId(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="field"
               >
                 {jds.map((j) => (
                   <option key={j.job_description_id} value={j.job_description_id}>
-                    {j.title} ({j.required_skill_ids.length} req / {j.preferred_skill_ids.length} pref)
+                    {j.title}
                   </option>
                 ))}
               </select>
+              {activeJd && (
+                <p className="mt-2 text-sm text-muted">
+                  {activeJd.required_skill_ids.length} required and {activeJd.preferred_skill_ids.length} preferred
+                  skills detected
+                </p>
+              )}
+              {!addingJd && (
+                <button type="button" onClick={() => setAddingJd(true)} className="btn-secondary mt-4">
+                  <Plus className="h-4 w-4" aria-hidden />
+                  Add another job
+                </button>
+              )}
             </div>
+          )}
+
+          {showJdForm && (
+            <form
+              onSubmit={handleSaveJd}
+              className={`mt-5 space-y-4 ${jds.length > 0 ? "border-t border-line pt-5" : ""}`}
+              suppressHydrationWarning
+            >
+              <div>
+                <label htmlFor="jd-template" className="label">
+                  Start from a template <span className="font-normal text-muted">(optional)</span>
+                </label>
+                <select
+                  id="jd-template"
+                  defaultValue=""
+                  onChange={(e) => handleTemplate(e.target.value)}
+                  className="field"
+                >
+                  <option value="" disabled>
+                    Choose a role
+                  </option>
+                  {ROLE_TEMPLATES.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="jd-title" className="label">
+                  Job title
+                </label>
+                <input
+                  id="jd-title"
+                  type="text"
+                  required
+                  maxLength={255}
+                  value={jdTitle}
+                  onChange={(e) => setJdTitle(e.target.value)}
+                  placeholder="Junior Java Backend Engineer"
+                  className="field"
+                  suppressHydrationWarning
+                />
+              </div>
+              <div>
+                <label htmlFor="jd-text" className="label">
+                  Description
+                </label>
+                <textarea
+                  id="jd-text"
+                  required
+                  minLength={200}
+                  maxLength={10000}
+                  rows={6}
+                  value={jdText}
+                  onChange={(e) => setJdText(e.target.value)}
+                  placeholder="Paste the full job description"
+                  aria-describedby="jd-count"
+                  className="field resize-y"
+                  suppressHydrationWarning
+                />
+                <p id="jd-count" className="mt-1 text-xs text-muted">
+                  {jdText.trim().length < 200
+                    ? `${200 - jdText.trim().length} more characters needed`
+                    : `${jdText.length.toLocaleString("en")} of 10,000 characters`}
+                </p>
+              </div>
+              <div className="flex gap-3">
+                <button
+                  type="submit"
+                  disabled={busy || jdText.trim().length < 200 || !jdTitle.trim()}
+                  className="btn-primary flex-1"
+                >
+                  Save job description
+                </button>
+                {addingJd && (
+                  <button type="button" onClick={() => setAddingJd(false)} className="btn-secondary">
+                    Cancel
+                  </button>
+                )}
+              </div>
+            </form>
           )}
         </section>
       </div>
 
-      {/* Run Analysis & Status */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+      <section ref={resultsRef} data-tour="run" className="card" aria-labelledby="run-heading">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2 className="text-lg font-semibold text-slate-900">3. Run ATS Check</h2>
-            <p className="text-xs text-slate-500">
-              Scores your selected resume version deterministically against the selected JD.
-            </p>
+          <div className="min-w-0">
+            <StepHeading id="run-heading" step={3} done={analysis?.status === "done"} title="Match" />
+            <p className="mt-2 break-words text-sm text-muted">{runHint}</p>
           </div>
           <button
             type="button"
-            disabled={busy || !selectedVersionId || !selectedJdId}
+            disabled={busy || !activeVersion || !activeJd}
             onClick={handleRunAnalysis}
-            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+            className="btn-primary w-full sm:w-auto"
           >
-            <Play className="h-4 w-4" />
-            Analyze Match
+            <Play className="h-4 w-4" aria-hidden />
+            Check match
           </button>
         </div>
 
-        {analysis && <ResultsPanel analysis={analysis} onRetry={handleRunAnalysis} />}
+        {analysis && (
+          <div className="mt-6 border-t border-line pt-6">
+            <ResultsPanel key={analysis.id} analysis={analysis} onRetry={handleRunAnalysis} />
+          </div>
+        )}
       </section>
 
       {activeResume && selectedVersionId && (
-        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-3">
-            <button
-              type="button"
-              onClick={() => setActiveTab("parser")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium ${
-                activeTab === "parser" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"
-              }`}
-            >
-              <FileSearch className="h-4 w-4" />
-              Parser view
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("history")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium ${
-                activeTab === "history" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"
-              }`}
-            >
-              <History className="h-4 w-4" />
-              Version history
-            </button>
-            <span className="ml-auto text-xs text-slate-500">{activeResume.title}</span>
+        <section className="card" aria-label="Résumé details">
+          <div className="-mt-2 flex gap-6 border-b border-line">
+            {(
+              [
+                ["parser", "What the parser reads", FileSearch],
+                ["history", "Past checks", History],
+              ] as const
+            ).map(([tab, label, Icon]) => (
+              <button
+                key={tab}
+                type="button"
+                aria-pressed={activeTab === tab}
+                onClick={() => setActiveTab(tab)}
+                className={`-mb-px inline-flex items-center gap-2 border-b-2 py-3 text-sm font-semibold transition-colors ${
+                  activeTab === tab ? "border-brand text-ink" : "border-transparent text-muted hover:text-ink"
+                }`}
+              >
+                <Icon className="hidden h-4 w-4 sm:block" aria-hidden />
+                {label}
+              </button>
+            ))}
           </div>
-          <div className="pt-4">
+          <div className="pt-5">
             {activeTab === "parser" ? (
               <ParserView resumeId={activeResume.id} versionId={selectedVersionId} />
             ) : (
@@ -427,6 +490,23 @@ export default function WorkspacePage() {
           </div>
         </section>
       )}
+
+      {tutorialOpen && <Tutorial onClose={() => setTutorialOpen(false)} />}
     </div>
+  );
+}
+
+function StepHeading({ id, step, done, title }: { id: string; step: number; done: boolean; title: string }) {
+  return (
+    <h2 id={id} className="flex items-center gap-3 text-lg font-bold">
+      <span
+        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm ${
+          done ? "bg-emerald-700 text-white" : "bg-brand-soft text-brand"
+        }`}
+      >
+        {done ? <Check className="h-4 w-4" aria-label="Done" /> : step}
+      </span>
+      {title}
+    </h2>
   );
 }

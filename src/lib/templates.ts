@@ -10,6 +10,26 @@ export interface RoleTemplate {
 
 export const ROLE_TEMPLATES: RoleTemplate[] = [
   {
+    id: "associate-software-engineer",
+    title: "Associate Software Engineer",
+    text: `You will join a product team to design, build, test and support software used by our customers, with guidance from senior engineers.
+
+Required skills:
+Good programming skills in Java.
+Solid grounding in data structures and algorithms.
+Object-oriented programming.
+Working knowledge of SQL and relational databases (DBMS).
+Using Git for version control.
+
+Preferred skills:
+Python or JavaScript.
+Building REST APIs with Spring Boot.
+HTML, CSS and React.
+Unit testing with JUnit.
+Docker and exposure to AWS.
+Working in an Agile team.`,
+  },
+  {
     id: "java-backend",
     title: "Graduate Software Engineer – Java Backend",
     text: `We are hiring graduate engineers to build and maintain backend services for our customer platforms.

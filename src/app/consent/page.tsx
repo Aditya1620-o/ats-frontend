@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { CheckCircle2, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Alert } from "@/components/Alert";
 import { api, ApiError, ConsentResponse, getStoredSession } from "@/lib/api";
 
 export default function ConsentPage() {
@@ -67,12 +68,12 @@ export default function ConsentPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="card">
         <div className="flex items-start gap-3">
-          <ShieldCheck className="mt-0.5 h-6 w-6 text-indigo-600" />
+          <ShieldCheck className="mt-0.5 h-6 w-6 text-brand" />
           <div>
-            <h1 className="text-xl font-semibold text-slate-900">Privacy Notice & Consent</h1>
-            <p className="mt-1 text-sm text-slate-600">
+            <h1 className="text-2xl font-bold tracking-tight">Privacy notice</h1>
+            <p className="mt-1 text-sm text-muted">
               Notice version: <span className="font-mono font-medium">{consent?.notice_version ?? "2026-11-v1"}</span>
             </p>
           </div>
@@ -90,37 +91,39 @@ export default function ConsentPage() {
           </div>
         )}
 
-        <div className="mt-5 space-y-3 rounded-lg bg-slate-50 p-4 text-sm text-slate-700">
-          <p className="font-medium text-slate-900">What we store and why:</p>
+        <div className="mt-5 space-y-3 rounded-lg bg-paper p-4 text-sm text-muted">
+          <p className="font-medium text-ink">What we store and why:</p>
           <ul className="list-disc space-y-1.5 pl-5">
             <li>Uploaded resumes (PDF/DOCX) are stored privately and used only to extract text and score skill coverage against your chosen job description.</li>
             <li>Guest sessions and all uploaded guest files expire automatically after 24 hours.</li>
-            <li>You can withdraw consent and permanently delete all your files, resumes, and job descriptions anytime from the <Link href="/your-data" className="text-indigo-600 underline">Your Data</Link> page.</li>
+            <li>You can withdraw consent and permanently delete all your files, resumes, and job descriptions anytime from the <Link href="/your-data" className="link">Your data</Link> page.</li>
           </ul>
         </div>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-5">
           <div>
-            <p className="text-sm font-medium text-slate-900">Age confirmation</p>
-            <div className="mt-2 flex gap-3">
+            <p className="text-sm font-medium text-ink">Age confirmation</p>
+            <div className="mt-2 flex flex-wrap gap-3">
               <button
                 type="button"
+                aria-pressed={ageChoice === "over18"}
                 onClick={() => setAgeChoice("over18")}
                 className={`rounded-lg border px-4 py-2 text-sm font-medium transition ${
                   ageChoice === "over18"
-                    ? "border-indigo-600 bg-indigo-50 text-indigo-700"
-                    : "border-slate-300 text-slate-700 hover:bg-slate-50"
+                    ? "border-brand bg-brand-soft text-brand"
+                    : "border-slate-300 text-muted hover:bg-slate-50"
                 }`}
               >
                 I am 18 or older
               </button>
               <button
                 type="button"
+                aria-pressed={ageChoice === "under18"}
                 onClick={() => setAgeChoice("under18")}
                 className={`rounded-lg border px-4 py-2 text-sm font-medium transition ${
                   ageChoice === "under18"
                     ? "border-amber-600 bg-amber-50 text-amber-800"
-                    : "border-slate-300 text-slate-700 hover:bg-slate-50"
+                    : "border-slate-300 text-muted hover:bg-slate-50"
                 }`}
               >
                 I am under 18
@@ -138,45 +141,45 @@ export default function ConsentPage() {
           )}
 
           {!signedIn && ageChoice === "over18" && (
-            <div>
-              <label className="block text-sm font-medium text-slate-700">
+            <details>
+              <summary className="mb-3 text-sm font-medium text-muted">Developer: verification token</summary>
+              <label htmlFor="captcha" className="label">
                 Guest verification token (Cloudflare Turnstile)
               </label>
               <input
+                id="captcha"
                 type="text"
                 value={captchaToken}
                 onChange={(e) => setCaptchaToken(e.target.value)}
                 placeholder="Turnstile token (or test token when TURNSTILE_ENABLED=false)"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                className="field"
               />
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-muted">
                 In production, this is populated automatically by the Turnstile widget.
               </p>
-            </div>
+            </details>
           )}
 
-          <label className="flex items-start gap-2.5 text-sm text-slate-700">
+          <label className="flex items-start gap-2.5 text-sm text-muted">
             <input
               type="checkbox"
               checked={noticeAccepted}
               onChange={(e) => setNoticeAccepted(e.target.checked)}
-              className="mt-0.5 rounded border-slate-300 text-indigo-600"
+              className="mt-1"
             />
             <span>I agree to the processing of my resume and job description data as described above.</span>
           </label>
 
           {error && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-              {error}
-            </div>
+            <Alert tone="error">{error}</Alert>
           )}
 
           <button
             type="submit"
             disabled={loading || ageChoice === "under18"}
-            className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+            className="btn-primary"
           >
-            {loading ? "Saving..." : signedIn ? "Confirm Consent" : "Start Guest Session & Confirm Consent"}
+            {loading ? "Saving..." : signedIn ? "Accept and continue" : "Accept and continue as guest"}
           </button>
         </form>
       </div>
